@@ -1,4 +1,20 @@
-// loading page
+// ========== Toast 通知系统 ==========
+function showToast(message, type = "info") {
+    let toastContainer = document.querySelector(".toast-container");
+    if (!toastContainer) {
+        toastContainer = document.createElement("div");
+        toastContainer.className = "toast-container";
+        toastContainer.style.cssText = "position: fixed; bottom: 20px; right: 20px; z-index: 9999;";
+        document.body.appendChild(toastContainer);
+    }
+    const toast = document.createElement("div");
+    let bgColor = type === "success" ? "#28a745" : type === "error" ? "#dc3545" : "#17a2b8";
+    toast.style.cssText = `background: ${bgColor}; color: white; padding: 12px 20px; margin-top: 10px; border-radius: 8px; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);`;
+    toast.textContent = message;
+    toastContainer.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+}
+// ========== Toast 系统结束 ==========// loading page
 window.addEventListener("load", () => {
 document.querySelector("main").style.display = "block";
 document.querySelector(".loader").style.display = "none";
@@ -6,11 +22,14 @@ document.querySelector(".loader").style.display = "none";
 
 // scroll to top
 let scroll__top__btn = document.querySelector(".scroll__top__btn");
+scroll__top__btn.setAttribute("tabindex", "-1");
 window.addEventListener("scroll", () => {
 if(scrollY >= 500) {
   scroll__top__btn.classList.add("displayed");
+  scroll__top__btn.setAttribute("tabindex", "0");
 } else{
   scroll__top__btn.classList.remove("displayed");
+  scroll__top__btn.setAttribute("tabindex", "-1");
 }
 });
 
@@ -39,8 +58,8 @@ let usd = {
 localStorage.setItem("currency", JSON.stringify(usd));
 }
 
-fetch_data('https://api.currencyfreaks.com/v2.0/rates/latest?apikey=9271916030654b879d5f13f9d079b58c')
-.then(res => {  
+fetch_data('/api/currency')
+.then(res => {
 
   for(let i in res.rates) {
     if(['EUR', 'USD', 'GBP', 'EGP'].includes(i)) {
@@ -60,7 +79,7 @@ fetch_data('https://api.currencyfreaks.com/v2.0/rates/latest?apikey=927191603065
     let currency = document.createElement("li"),
         currency__option__logo = document.createElement("img"),
         currency__option__name = document.createElement("span");
-    
+
     currency__option__logo.src = ele.logo__src;
     currency__option__logo.alt = ele.name;
 
@@ -71,7 +90,7 @@ fetch_data('https://api.currencyfreaks.com/v2.0/rates/latest?apikey=927191603065
     currency__container.append(currency__options);
     currency.append(currency__option__logo, currency__option__name);
     currency__options.append(currency);
-    
+
     document.querySelector(".cart__items__preview").classList.remove("listed__cart");
   });
 
@@ -83,6 +102,7 @@ fetch_data('https://api.currencyfreaks.com/v2.0/rates/latest?apikey=927191603065
         currency__options.classList.remove("listed");
         currency__list__ico.className = "fa-solid fa-chevron-down mx-1";
     }
+    showToast("Currency changed", "info");
   });
 
   let currencies__items = document.querySelectorAll(".currency__options li");
@@ -100,7 +120,7 @@ fetch_data('https://api.currencyfreaks.com/v2.0/rates/latest?apikey=927191603065
             name: currency__name.getAttribute("the-currency"),
             rate: currency__name.getAttribute("the-rate")
         };
-        
+
         localStorage.setItem("currency",  JSON.stringify(currency__obj__in__localStorage));
 
         // change product currency
@@ -111,11 +131,16 @@ fetch_data('https://api.currencyfreaks.com/v2.0/rates/latest?apikey=927191603065
             let price = +ele.getAttribute("price-USD");
             ele.textContent = (price * current__currency.rate).toFixed(2) + " " + current__currency.name;
         });
-    
+
     });
   });
 
+})
+.catch(error => {
+    console.error("Currency API error:", error);
+    showToast("Failed to load currency rates.", "error");
 });
+
 
 window.addEventListener("load", () => {
 let currency__options__items = document.querySelectorAll(".currency__options li");
@@ -124,11 +149,11 @@ let currency__options__items = document.querySelectorAll(".currency__options li"
     ele.addEventListener("click", () => {
       let products__price = document.querySelectorAll(".product__price"),
           theCurrency = JSON.parse(localStorage.getItem("currency"));
-      
+
         products__price.forEach(ele => {
             let the_price_USD = parseInt(ele.getAttribute("price-USD"));
             let the_new_price = (the_price_USD * +theCurrency.rate).toFixed(2);
-            
+
             ele.textContent = the_new_price + " " + theCurrency.name;
       });
     });
@@ -171,7 +196,7 @@ const categories__logos = [
 {
   name: "men's products",
   src: "images/Men's products.jpg"
-},    
+},
 {
   name: "women's products",
   src: "images/Women's products.jpg"
@@ -201,6 +226,7 @@ fetch_data("all_products.json").then(res => {
     categories__logos.forEach(el => {
         if(el.name == ele) {
           category__logo.src = el.src;
+          category__logo.alt = category_image_alt(el.name);
         }
     });
 
@@ -248,7 +274,7 @@ fetch_data("all_products.json").then(res => {
     }
   });
 
-}); 
+});
 
 // product preview
 function display_product_preview() {
@@ -256,7 +282,7 @@ function display_product_preview() {
 
   products.forEach(ele => {
     ele.addEventListener("click", () => {
-        // display the container 
+        // display the container
         document.body.classList.add("overlay");
         // render product
         render_preview(ele);
@@ -307,7 +333,7 @@ categories.add(element.category);
 
 function change_currency() {
   let currencies__items = document.querySelectorAll(".currency__options li");
-  
+
   currencies__items.forEach(ele => {
       ele.addEventListener("click", () => {
           let product__prices = document.querySelectorAll(".product__price");
@@ -329,7 +355,9 @@ function render_preview(element) {
 
   fetch_data("all_products.json").then(res => {
     let product__id = +element.getAttribute("product-id"),
-        product__obj = [...all_products][product__id];
+        product__obj = [...all_products][product__id],
+        current__currency = JSON.parse(localStorage.getItem("currency")),
+        current__price = (product__obj.price * current__currency.rate).toFixed(2);
 
     product__preview.innerHTML = `
     <i class="product__details__close fa-solid fa-xmark p-2"></i>
@@ -349,27 +377,26 @@ function render_preview(element) {
     </div>
 
     <div class="product__details p-2">
-        <h2 class="py-1">${product__obj.title}</h2><hr class="m-0">
+        <h2 class="py-1"></h2><hr class="m-0">
         <div class="product__description mb-4 mt-3">Lorem ipsum dolor, sit amet consectetur adipisicing elit. Laboriosam sint itaque saepe beatae, facilis dolorem ipsa ut, accusantium temporibus minima nisi ex porro vel deserunt quae autem voluptates eum ipsam Lorem ipsum dolor, sit amet consectetur adipisicing elit. Laboriosam sint itaque saepe beatae</div>
 
         <div>
             <div class="product__details__price">
                 <span class="the__current__price">
-                    <span class="currency__value" product-price="${(product__obj.price * JSON.parse(localStorage.getItem("currency")).rate).toFixed(2)}">
-                    ${(product__obj.price * JSON.parse(localStorage.getItem("currency")).rate).toFixed(2)}</span>
-                    <span class="currency__name">${JSON.parse(localStorage.getItem("currency")).name}</span>
+                    <span class="currency__value"></span>
+                    <span class="currency__name"></span>
                 </span>
                 <del class="the__old__price mx-2"></del>
             </div>
 
             <p class="availability mb-4">
-                Availability : <span>${product_stock()}</span>
+                Availability : <span></span>
             </p>
 
         </div>
 
         <div class="product__sale mt-5">
-        <button class="add__to__cart py-2 px-3" product-id=${product__obj.id}>
+        <button class="add__to__cart py-2 px-3">
             <i class="fa-solid fa-cart-shopping mx-2  text-decoration-none"></i>
             Add To Cart
         </button>
@@ -378,13 +405,27 @@ function render_preview(element) {
 
     </div>`;
 
+    let product__title = product__preview.querySelector(".product__details h2"),
+        currency__value = product__preview.querySelector(".currency__value"),
+        currency__name__preview = product__preview.querySelector(".currency__name"),
+        availability__value = product__preview.querySelector(".availability span"),
+        add__to__cart__btn = product__preview.querySelector(".add__to__cart");
+
+    product__title.textContent = product__obj.title;
+    currency__value.setAttribute("product-price", current__price);
+    currency__value.textContent = current__price;
+    currency__name__preview.textContent = current__currency.name;
+    availability__value.textContent = product_stock();
+    add__to__cart__btn.setAttribute("product-id", product__obj.id);
+
     // elements functions
       // main image
       const main__image__container = document.querySelector(".main__image__container");
       let main__image = document.createElement("img");
 
       main__image.className = 'main__image';
-      main__image.alt = "product-image";
+      main__image.alt = `${product__obj.title} - main product photo`;
+      set_image_fallback(main__image, product__obj);
       main__image.src = img_src(product__obj);
       main__image__container.append(main__image);
       // image zoom
@@ -435,6 +476,7 @@ function render_preview(element) {
                   images__pagination__container__images.forEach(ele => {ele.classList.remove("active__image")});
                   ele.classList.add("active__image");
                   main__image.src = ele.src;
+                  main__image.alt = ele.alt;
                 }
               });
           }
@@ -442,7 +484,7 @@ function render_preview(element) {
           previous.onclick = function() {
             let active__image = document.querySelector(".active__image"),
               active__image__id = +active__image.getAttribute("image-id");
-              
+
             images__pagination__container__images.forEach(ele => {
               images__pagination__container.scrollLeft -= 20;
 
@@ -450,6 +492,7 @@ function render_preview(element) {
                 images__pagination__container__images.forEach(ele => {ele.classList.remove("active__image")});
                 ele.classList.add("active__image");
                 main__image.src = ele.src;
+                main__image.alt = ele.alt;
               }
             });
           }
@@ -476,10 +519,11 @@ function render_preview(element) {
         }
 
         cart_items_num();
+        showToast("✓ Added to cart!", "success");
       }
 
 
-    // functions 
+    // functions
     function product_price_before_discount(){
         if(product__obj.discountPercentage) {
             let currency__value = +document.querySelector(".currency__value").textContent;
@@ -489,12 +533,12 @@ function render_preview(element) {
 
         } else if(product__obj.old_price){
           return product__obj.old_price
-          
+
         } else{
           return "";
         }
     }
-    
+
     function product_stock() {
         if(product__obj.stock) {
             return product__obj.stock;
@@ -509,16 +553,18 @@ function render_preview(element) {
               let pagination__img = document.createElement("img");
               pagination__img.className = "p-2 pagination__image";
               pagination__img.setAttribute("image-id", i);
+              pagination__img.alt = `${product__obj.title} - thumbnail ${i + 1} of ${product__obj.images.length}`;
+              set_image_fallback(pagination__img, product__obj);
               pagination__img.src = el;
-              pagination__img.alt = "image_pagination";
               images__pagination__container.append(pagination__img);
             });
         } else{
           let pagination__img = document.createElement("img");
           pagination__img.className = "p-2 pagination__image";
           pagination__img.setAttribute("image-id", 0);
+          pagination__img.alt = `${product__obj.title} - product thumbnail`;
+          set_image_fallback(pagination__img, product__obj);
           pagination__img.src = product__obj.images;
-          pagination__img.alt = "image_pagination";
           images__pagination__container.append(pagination__img);
         }
     }
@@ -526,7 +572,7 @@ function render_preview(element) {
     function pagination_control() {
         let images__pagination__container__images = document.querySelectorAll(".images__pagination__container img"),
           images__pagination__control = document.querySelectorAll(".images__pagination__control");
-        
+
         if(images__pagination__container__images.length <= 2) {
           images__pagination__control.forEach(ele => ele.remove());
         }
@@ -544,6 +590,7 @@ function render_preview(element) {
           // change the main image
           let main__image = document.querySelector(".main__image");
           main__image.src = e.currentTarget.src;
+          main__image.alt = e.currentTarget.alt;
         }
       });
     }
@@ -557,7 +604,7 @@ function display_loading_spinner(container) {
   container.innerHTML = `<section class="products__loader justify-content-center align-items-center">
     <div class="spinner-border text-primary spinner-border-sm"
     role="status">
-    <span class="visually-hidden"></span>
+    <span class="visually-hidden">Loading products</span>
     </div>
   </section>`;
 }
@@ -569,6 +616,12 @@ function cart_items_num() {
   }
 }
 
+function category_image_alt(categoryName) {
+  if (!categoryName) return "Product category illustration";
+  const readable = String(categoryName).replace(/-/g, " ");
+  return `Illustration for ${readable} category`;
+}
+
 function img_src(element) {
   if(Array.isArray(element.images)) {
       return element.images[0]
@@ -577,13 +630,121 @@ function img_src(element) {
   }
 }
 
+function fallback_img_src(element) {
+  const category = element?.category || "";
+  const fallbackImages = {
+    "smartphones": ["images/samrtphones.jpg", "images/phones.jpg"],
+    "electronics": [
+      "images/local-product-images/electronics 1.png",
+      "images/local-product-images/electronics 2.png",
+      "images/local-product-images/electronics 3.png",
+      "images/local-product-images/Hard Drive.png"
+    ],
+    "laptops": [
+      "images/local-product-images/laptops 1.png",
+      "images/local-product-images/laptops 2.png",
+      "images/local-product-images/laptops 3.png",
+      "images/local-product-images/laptops 4.png"
+    ],
+    "watches": [
+      "images/local-product-images/watches1.png",
+      "images/local-product-images/watches2.png",
+      "images/local-product-images/watches 3.png",
+      "images/local-product-images/Leather Strap Skeleton Watch.png"
+    ],
+    "shoes": [
+      "images/local-product-images/shoes1.png",
+      "images/local-product-images/shoes2.png",
+      "images/local-product-images/shoes3.png"
+    ],
+    "fragrances": [
+      "images/local-product-images/fragrances 1.png",
+      "images/local-product-images/fragrances 2.png",
+      "images/local-product-images/fragrances 3.png"
+    ],
+    "skincare": [
+      "images/local-product-images/skincare1.png",
+      "images/local-product-images/skincare2.png",
+      "images/local-product-images/skincare 3.png"
+    ],
+    "men's products": [
+      "images/local-product-images/men's products1.png",
+      "images/local-product-images/men's products2.png",
+      "images/local-product-images/men's products 2.png",
+      "images/local-product-images/men's products 4.png",
+      "images/local-product-images/men's products 5.png"
+    ],
+    "women's products": [
+      "images/local-product-images/women's products1.png",
+      "images/local-product-images/women's products2.png",
+      "images/local-product-images/women's products3.png",
+      "images/local-product-images/winterjacket.png"
+    ],
+    "jewelery": ["images/jewelry.webp"],
+    "Hoodies": [
+      "images/local-product-images/men's products1.png",
+      "images/local-product-images/men's products2.png"
+    ],
+    "Jackets": [
+      "images/local-product-images/men's products 2.png",
+      "images/local-product-images/men's products 4.png",
+      "images/local-product-images/men's products 5.png"
+    ],
+    "Pants": [
+      "images/local-product-images/men's products2.png",
+      "images/local-product-images/men's products 4.png"
+    ],
+    "T-shirt": [
+      "images/local-product-images/men's products1.png",
+      "images/local-product-images/men's products 5.png"
+    ],
+    "T-shirts": [
+      "images/local-product-images/men's products1.png",
+      "images/local-product-images/men's products 5.png"
+    ]
+  };
+
+  const title = String(element?.title || "").trim();
+  const titleFallbacks = {
+    "WD 4TB Gaming Drive Works with Playstation 4 Portable External Hard Drive": "images/local-product-images/Hard Drive.png",
+    "Leather Strap Skeleton Watch": "images/local-product-images/Leather Strap Skeleton Watch.png",
+    "BIYLACLESEN Women's 3-in-1 Snowboard Jacket Winter Coats": "images/local-product-images/winterjacket.png"
+  };
+
+  if(titleFallbacks[title]) {
+      return titleFallbacks[title];
+  }
+
+  const options = fallbackImages[category] || ["images/images.jpg"];
+  const numericId = Number.isFinite(+element?.id) ? +element.id : 0;
+  const titleHash = [...title].reduce((total, char) => total + char.charCodeAt(0), 0);
+  const fallbackIndex = Math.abs(numericId + titleHash) % options.length;
+
+  return options[fallbackIndex];
+}
+
+function set_image_fallback(imageElement, product) {
+  const applyFallback = () => {
+      const fallbackSrc = fallback_img_src(product);
+      if(!imageElement.src.endsWith(fallbackSrc)) {
+          imageElement.src = fallbackSrc;
+      }
+  };
+
+  imageElement.addEventListener("error", applyFallback);
+
+  if(imageElement.complete && imageElement.naturalWidth === 0) {
+      applyFallback();
+  }
+}
+
 function display_cart_preview() {
   let cart__items__preview = document.querySelector(".cart__items__preview"),
       items__id = JSON.parse(localStorage.getItem("cart-items")),
       currency = JSON.parse(localStorage.getItem("currency"));
   // display list
-  cart__items__preview.classList.toggle("listed__cart");  
-  // loading 
+  cart__items__preview.classList.toggle("listed__cart");
+  // loading
   cart__items__preview.classList.add("loading");
   cart__items__preview.innerHTML = `
     <div class="cart__loader justify-content-center align-items-center">
@@ -610,7 +771,7 @@ function display_cart_preview() {
     </div>`;
 
     let cart__items = document.querySelector(".cart__items");
-  // render items 
+  // render items
     items__id.forEach(ele => {
       let item = [...all_products][+ele];
       let product__item = document.createElement("div");
@@ -621,28 +782,43 @@ function display_cart_preview() {
       product__item.innerHTML = `
         <i class="fa-solid fa-xmark"></i>
         <div class="cart__item__img__container p-2">
-          <img src=${img_src(item)} alt="product-image" product-id=${ele}>
+          <img alt="product-image">
         </div>
         <div class="cart__item__info">
-          <h2>${item.title}</h2>
+          <h2></h2>
 
           <div class="cart__item__sale d-flex justify-content-between align-items-center mt-4">
-            <div class="cart__item__price">${(currency.rate * item.price).toFixed(2)} ${currency.name}</div>
+            <div class="cart__item__price"></div>
 
             <div class="product__count d-flex justify-content-between" max-quantity="10">
               <div class="increase__btn d-flex justify-content-center align-items-center py-1"><i class="fa-solid fa-chevron-up"></i></div>
-              <span product-price=${(currency.rate * item.price).toFixed(2)} product-id=${item.id}>1</span>
+              <span>1</span>
               <div class="decrease__btn d-flex justify-content-center align-items-center py-1"><i class="fa-solid fa-chevron-down"></i></div>
             </div>
           </div>
         </div>
       </div>`
 
+      let cart__item__image = product__item.querySelector(".cart__item__img__container img"),
+          cart__item__title = product__item.querySelector(".cart__item__info h2"),
+          cart__item__price = product__item.querySelector(".cart__item__price"),
+          product__count__num = product__item.querySelector(".product__count span"),
+          current__price = (currency.rate * item.price).toFixed(2);
+
+      cart__item__image.setAttribute("alt", `${item.title} - product in shopping cart`);
+      set_image_fallback(cart__item__image, item);
+      cart__item__image.setAttribute("src", img_src(item));
+      cart__item__image.setAttribute("product-id", ele);
+      cart__item__title.textContent = item.title;
+      cart__item__price.textContent = `${current__price} ${currency.name}`;
+      product__count__num.setAttribute("product-price", current__price);
+      product__count__num.setAttribute("product-id", item.id);
+
       cart__items.append(product__item);
     });
 
 
-// functions  
+// functions
   // delete item
     let del__btn = document.querySelectorAll(".cart__item .fa-xmark");
       cart__items = new Set(JSON.parse(localStorage.getItem("cart-items")));
@@ -656,22 +832,23 @@ function display_cart_preview() {
         localStorage.setItem("cart-items", JSON.stringify([...cart__items]));
         // update num of cart items
         cart_items_num();
-        // no items 
+        // no items
         let product__items = document.querySelectorAll(".cart__item");
         if(product__items.length === 0) {
           cart__items__preview.classList.remove("listed__cart");
           cart__items = new Set();
           localStorage.setItem("cart-items", JSON.stringify([...cart__items]));
-        } 
+        }
         // total price
         total_price()
+        showToast("Item removed from cart", "success");
     }
     });
 
     // product quantity
     let increase__btn = document.querySelectorAll(".increase__btn"),
         decrease__btn = document.querySelectorAll(".decrease__btn");
-    
+
     increase__btn.forEach(ele => {
       let product__count__num = ele.nextElementSibling;
       ele.onclick = function() {
@@ -681,7 +858,7 @@ function display_cart_preview() {
         total_price();
       }
     });
-    
+
     decrease__btn.forEach(ele => {
       let product__count__num = ele.previousElementSibling;
       ele.onclick = function() {
@@ -690,11 +867,11 @@ function display_cart_preview() {
         }
         total_price();
       }
-    }); 
+    });
 
     // total price
     total_price();
-  
+
     function total_price() {
       let product__count__num = document.querySelectorAll(".product__count span"),
           cart__summary__total = document.querySelector(".cart__summary__total span");
@@ -711,7 +888,7 @@ function display_cart_preview() {
       }, 0);
 
       cart__summary__total.textContent = total.toFixed(2) + ` ${currency.name}`;
-    
+
     }
 
     // open product preview
@@ -719,7 +896,7 @@ function display_cart_preview() {
     cart__item__img__container.forEach(ele => {
       ele.onclick = function(e) {
         cart__items__preview.classList.remove("listed__cart");
-        // display the container 
+        // display the container
         document.body.classList.add("overlay");
         // render product
         render_preview(e.currentTarget);
